@@ -72,21 +72,29 @@ jobs:
 
   windows:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [loovx, loovguard]
+    needs: [loovx, loovguard, vigil]
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      WINEDEBUG: "-all"
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@1.85.1
         with:
           targets: x86_64-pc-windows-gnu
-      - run: sudo apt-get update && sudo apt-get install -y mingw-w64 nsis
+      # Wine runs the portable Windows CPython that freezes Vigil; PyInstaller
+      # cannot cross-compile, so the freeze happens here rather than natively.
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y mingw-w64 nsis p7zip-full wine64 || sudo apt-get install -y mingw-w64 nsis p7zip-full wine
+          command -v wine || sudo ln -s "$(command -v wine64)" /usr/bin/wine
       - run: sh installer/build.sh
         working-directory: ${{ github.workspace }}
       - run: |
+          test -f dist/vigil-build/dist/Vigil/Vigil.exe || { echo "Vigil was not frozen into the setup" >&2; exit 1; }
           cd dist
-          sha256sum *.exe > SHA256SUMS.txt
+          sha256sum *.exe vigil-build/dist/Vigil/Vigil.exe > SHA256SUMS.txt
           cat SHA256SUMS.txt
         working-directory: ${{ github.workspace }}
       - uses: softprops/action-gh-release@v2

@@ -71,6 +71,21 @@ def headless_scan(targets: list[str], quarantine: bool) -> int:
     return 0 if result.clean else 1
 
 
+def attach_parent_console() -> None:
+    """Windowed builds have no console; borrow the caller's when scanning."""
+    if sys.platform != "win32" or not config.FROZEN:
+        return
+    try:
+        import ctypes
+
+        ctypes.windll.kernel32.AttachConsole(-1)  # ATTACH_PARENT_PROCESS
+        # Stays open for the life of the process, so no context manager.
+        sys.stdout = open("CONOUT$", "w", encoding="utf-8", buffering=1)  # noqa: SIM115
+        sys.stderr = sys.stdout
+    except Exception:  # noqa: S110 - a missing console is not worth failing over
+        pass
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="vigil",
@@ -85,6 +100,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{config.APP_NAME} {config.APP_VERSION}")
         return 0
     if args.scan:
+        attach_parent_console()
         return headless_scan(args.scan, args.quarantine)
 
     missing = check_dependencies()

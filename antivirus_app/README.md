@@ -80,6 +80,21 @@ python main.py --scan ~/Downloads --quarantine
 it drops into scripts and CI. The GUI and the CLI share the same engine, database
 and quarantine.
 
+## Windows build without Python
+
+`dist/loovtools-setup-0.3.0.exe` (from the releases page) already contains a frozen
+`Vigil.exe` with its interpreter, Tcl/Tk, CustomTkinter and YARA inside. Nothing has
+to be installed on the target machine; the setup drops it in
+`Program Files\loovtools\vigil`. Uninstalling keeps `%APPDATA%\Vigil` so the
+quarantine and the scan history survive.
+
+To rebuild that bundle from Linux:
+
+```bash
+sh installer/build-vigil-wine.sh   # WinPython under Wine -> PyInstaller -> bundled tree
+sh installer/build.sh              # then the NSIS installer that packs it
+```
+
 ## Prove that detection works (EICAR)
 
 The EICAR test file is an inert string that every scanner is supposed to detect.

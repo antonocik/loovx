@@ -15,11 +15,13 @@ APP_NAME = "Vigil"
 APP_TAGLINE = "Local antivirus console"
 APP_VERSION = "1.0.0"
 
-BASE_DIR = Path(__file__).resolve().parent
+# PyInstaller unpacks bundled data into sys._MEIPASS; source runs use the file's
+# own directory. Either way ``data/`` sits next to the code.
+FROZEN = bool(getattr(sys, "frozen", False))
+BASE_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 DATA_DIR = BASE_DIR / "data"
 SIGNATURE_SOURCE = DATA_DIR / "signatures.json"
 YARA_RULES_PATH = DATA_DIR / "rules.yar"
-LOG_DIR = BASE_DIR / "logs"
 
 SYSTEM = platform.system()
 
@@ -40,6 +42,7 @@ def app_data_dir() -> Path:
 
 APP_DATA_DIR = app_data_dir()
 DB_PATH = APP_DATA_DIR / "vigil.db"
+LOG_DIR = APP_DATA_DIR / "logs"  # never Program Files: that is read-only
 QUARANTINE_DIR = APP_DATA_DIR / "quarantine"
 KEY_PATH = APP_DATA_DIR / "quarantine.key"
 

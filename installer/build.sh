@@ -1,6 +1,6 @@
 #!/bin/sh
-# Build both Windows binaries and wrap them in an NSIS installer.
-# Needs: rustup with the x86_64-pc-windows-gnu target, mingw-w64, nsis.
+# Build both Windows binaries plus the Vigil bundle, then pack the installer.
+# Needs: rustup with the x86_64-pc-windows-gnu target, mingw-w64, nsis, wine (for Vigil).
 set -eu
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -20,7 +20,17 @@ for crate in loovx loovguard; do
   cp "target/x86_64-pc-windows-gnu/release/$crate.exe" "$root/dist/"
 done
 
-mkdir -p "$root/dist"
+vigil_exe="$root/dist/vigil-build/dist/Vigil/Vigil.exe"
+if [ ! -f "$vigil_exe" ] && [ -z "${VIGIL_SKIP:-}" ]; then
+  echo "Vigil bundle missing, building it with Wine (installer/build-vigil-wine.sh)"
+  sh "$root/installer/build-vigil-wine.sh"
+fi
+
 cd "$root/installer"
-makensis loovtools.nsi
+if [ -f "$vigil_exe" ]; then
+  makensis -DVIGIL_BUNDLE loovtools.nsi
+else
+  echo "building a tools-only setup: no frozen Vigil bundle" >&2
+  makensis loovtools.nsi
+fi
 echo "installer written to dist/"

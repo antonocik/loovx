@@ -43,14 +43,22 @@ full coverage; `--strict` turns that into a failure.
 
 ## Install on Windows
 
-Grab `loovtools-setup-0.2.0.exe` from the releases page and run it. It installs both
-tools to `Program Files\loovtools`, offers a starter rules file at
-`%PROGRAMDATA%\loovguard\rules.lg`, optionally adds the directory to the system
-PATH, and registers an uninstaller. The same release carries standalone `loovx.exe`
-and `loovguard.exe` plus a `SHA256SUMS.txt` if you would rather copy files.
+Grab `loovtools-setup-0.3.0.exe` from the releases page and run it. It installs to
+`Program Files\loovtools`:
 
-Everything comes out of `sh installer/build.sh`: MinGW cross-compiles both binaries
-and `makensis` wraps them with `installer/loovtools.nsi`, so the Windows build is
+- `Vigil.exe` and its runtime in `vigil\` — the antivirus console, self-contained,
+  no Python required, with Start Menu and desktop shortcuts;
+- `loovx.exe` and `loovguard.exe` — the command line tools, optionally added to PATH;
+- a starter rules file at `%PROGRAMDATA%\loovguard\rules.lg`;
+- an uninstaller that leaves `%APPDATA%\Vigil` (quarantine and scan history) alone.
+
+The release also carries standalone `loovx.exe` and `loovguard.exe` plus a
+`SHA256SUMS.txt` if you would rather copy files.
+
+Everything comes out of `sh installer/build.sh`: MinGW cross-compiles both Rust
+binaries, `installer/build-vigil-wine.sh` freezes Vigil with PyInstaller inside
+Wine (using a portable Windows CPython, because PyInstaller cannot cross-compile),
+and `makensis` packs all three with `installer/loovtools.nsi`. The result is
 reproducible from source on Linux.
 
 ## loovguard in one paragraph
@@ -77,7 +85,8 @@ before trusting it with anything.
 - `analysis/` — notes and a script that summarises the compiled decision forest found in
   the engine helper DLL.
 - `tools/loovguard` — the scanner: `sha256`, `rules`, `scan`, `quarantine`, `watch`.
-- `installer/` — the NSIS script and the build script for the Windows package.
+- `installer/` — the NSIS script plus `build.sh` (Rust tools, installer) and
+  `build-vigil-wine.sh` (freezes the Python app under Wine).
 - `antivirus_app/` — the Python desktop antivirus (engine, SQLite, CustomTkinter UI).
 
 ## Build
