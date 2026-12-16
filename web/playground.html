@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>loovx playground</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 15px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; margin: 2rem auto; max-width: 60rem; padding: 0 1rem; }
+  h1 { font-size: 1.3rem; }
+  #drop { border: 2px dashed #8888; border-radius: 10px; padding: 2.5rem 1rem; text-align: center; }
+  #drop.hot { border-color: #4a8; background: #4a81; }
+  table { border-collapse: collapse; margin: 1rem 0; }
+  td, th { border: 1px solid #8884; padding: 2px 8px; text-align: left; }
+  td.n { text-align: right; }
+  .note { opacity: .7; }
+  ul { columns: 3 14rem; padding-left: 1.1rem; }
+</style>
+</head>
+<body>
+<h1>loovx playground</h1>
+<p class="note">Drop a <code>.loov</code> definition database below. Everything runs in
+this tab: the file never leaves the browser.</p>
+<div id="drop">drop a file here, or <input type="file" id="file"></div>
+<div id="out"></div>
+<script>
+const MAGIC = [0x6c, 0x6f, 0x6f, 0x76, 0x21];
+const BODY_START = 0x20;
+
+const be16 = (b, o) => (b[o] << 8) | b[o + 1];
+const be32 = (b, o) => ((b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]) >>> 0;
+
+function decrypt(input) {
+  const data = Uint8Array.from(input);
+  for (let i = 0; i < 5; i++) if (data[i] !== MAGIC[i]) throw new Error("not a .loov database");
+  const key = (data.length & 0xff) || 0xf1;
+  for (let i = BODY_START; i < data.length; i++) data[i] ^= (i & 0xff) ^ key;
+  return data;
+}
+
+function cursor(data) {
+  let pos = BODY_START;
+  return {
+    get pos() { return pos; },
+    take(n) {
+      if (pos + n > data.length) throw new Error(`truncated at 0x${pos.toString(16)}`);
+      const slice = data.subarray(pos, pos + n);
+      pos += n;
+      return slice;
+    },
+    u32() { return be32(this.take(4), 0); },
+    dwords(count) { const out = []; for (let i = 0; i < count; i++) out.push(this.u32()); return out; },
+    record() {
+      const start = pos;
+      for (;;) {
+        if (pos >= data.length) throw new Error(`unterminated record at 0x${start.toString(16)}`);
+        const byte = data[pos];
+        pos++;
+        if (byte <= 0x08) {
+          return { text: new TextDecoder().decode(data.subarray(start, pos - 1)), class: byte };
+        }
+      }
+    },
+    records(count) { const out = []; for (let i = 0; i < count; i++) out.push(this.record()); return out; },
+  };
+}
+
+function parse(input) {
+  const data = decrypt(input);
+  const header = {
+    records: be16(data, 0x05), arrayA: be16(data, 0x07), arrayB: be16(data, 0x09),
+    labels: be16(data, 0x0b), strings: be16(data, 0x0d), hashes: be16(data, 0x0f),
+    blobs: be16(data, 0x11), index: be16(data, 0x13),
+    tail: [0x15, 0x17, 0x19, 0x1b, 0x1d].map(o => be16(data, o)),
+  };
+  const c = cursor(data);
+  const records = c.records(header.records);
+  c.dwords(header.records * 2);
+  c.dwords(header.arrayA);
+  c.dwords(header.arrayB);
+  const labels = c.records(header.labels);
+  c.records(header.strings);
+  c.records(header.strings);
+  const hashes = [];
+  for (let i = 0; i < header.hashes; i++) {
+    const name = c.record();
+    const value = c.take(3);
+    const digest = c.take(32);
+    hashes.push({ name: name.text, value: (value[0] << 16) | (value[1] << 8) | value[2], digest });
+  }
+  for (let i = 0; i < header.blobs; i++) c.take(c.take(1)[0]);
+  c.dwords(header.index);
+  header.tail.forEach(count => c.dwords(count));
+  if (c.pos + 4 <= data.length) {
+    const count = (data[c.pos] << 16) | (data[c.pos + 1] << 8) | data[c.pos + 2];
+    if (count && c.pos + 3 + count * 8 <= data.length) {
+      c.take(3);
+      c.dwords(count * 2);
+    }
+  }
+  return { size: data.length, header, records, labels, hashes, consumed: c.pos };
+}
+
+function classes(records) {
+  const counts = new Map();
+  records.forEach(r => counts.set(r.class, (counts.get(r.class) || 0) + 1));
+  return [...counts.entries()].sort((a, b) => a[0] - b[0]);
+}
+
+function render(name, db) {
+  const pct = (100 * db.consumed / db.size).toFixed(2);
+  const rows = [
+    ["file", name], ["size", db.size], ["records", db.records.length],
+    ["classes", classes(db.records).map(([c, n]) => `${c}:${n}`).join(" ")],
+    ["labels", db.labels.length], ["hash records", db.hashes.length],
+    ["tables end", `0x${db.consumed.toString(16)} (${pct}% of file)`],
+  ].map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join("");
+  const hashes = db.hashes.map(h =>
+    `<li>0x${h.value.toString(16).padStart(6, "0")} ${h.name.replace(/[<>&]/g, "")}</li>`).join("");
+  document.getElementById("out").innerHTML =
+    `<table>${rows}</table>` +
+    (db.hashes.length ? `<h2>hash records</h2><ul>${hashes}</ul>` : "") +
+    `<p class="note">Bytes after the parsed tables are a data area this reader does not walk.</p>`;
+}
+
+function handle(file) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      render(file.name, parse(new Uint8Array(reader.result)));
+    } catch (error) {
+      document.getElementById("out").innerHTML = `<p>cannot read ${file.name}: ${error.message}</p>`;
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+const drop = document.getElementById("drop");
+drop.addEventListener("dragover", event => { event.preventDefault(); drop.classList.add("hot"); });
+drop.addEventListener("dragleave", () => drop.classList.remove("hot"));
+drop.addEventListener("drop", event => {
+  event.preventDefault();
+  drop.classList.remove("hot");
+  if (event.dataTransfer.files[0]) handle(event.dataTransfer.files[0]);
+});
+document.getElementById("file").addEventListener("change", event => {
+  if (event.target.files[0]) handle(event.target.files[0]);
+});
+</script>
+</body>
+</html>
