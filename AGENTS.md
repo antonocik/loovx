@@ -2,6 +2,9 @@
 
 ## Layout
 
+`tools/loovguard` — scanner, encrypted quarantine and folder watcher (Windows
+build shipped). Userspace only: no kernel filter driver, no signature feed.
+
 `tools/loovx` — dependency-free Rust crate. Library modules `loov` (container and
 cipher), `writer` (serialiser) and `json` (renderer); the `loovx` binary exposes
 `header`, `verify`, `entries`, `names`, `lookup`, `diff` and `dump`, all but `dump`

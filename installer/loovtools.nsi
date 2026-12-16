@@ -1,4 +1,4 @@
-; NSIS installer for the loovx command line tool.
+; NSIS installer for the loovtools suite: loovx (reader) and loovguard (scanner).
 ; Built on Linux with makensis; see installer/build.sh.
 
 Unicode true
@@ -7,12 +7,11 @@ Unicode true
 !include "x64.nsh"
 !include "StrFunc.nsh"
 
-; Generates the string helpers used below.
 ${UnStrRep}
 ${StrStr}
 
-!define APPNAME "loovx"
-!define VERSION "0.1.0"
+!define APPNAME "loovtools"
+!define VERSION "0.2.0"
 !define PUBLISHER "Antono"
 !define REGKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}"
 !define ENVIRONMENT "SYSTEM\CurrentControlSet\Control\Session Manager\Environment"
@@ -46,12 +45,15 @@ Function .onInit
   SetRegView 64
 FunctionEnd
 
-Section "loovx.exe and documentation" SEC_CORE
+Section "loovx, loovguard and documentation" SEC_CORE
   SectionIn RO
   SetOutPath "$INSTDIR"
   File "..\tools\loovx\target\x86_64-pc-windows-gnu\release\loovx.exe"
+  File "..\tools\loovguard\target\x86_64-pc-windows-gnu\release\loovguard.exe"
   File "..\LICENSE"
   File "..\README.md"
+  File "/oname=loovx-README.md" "..\tools\loovx\README.md"
+  File "/oname=loovguard-README.md" "..\tools\loovguard\README.md"
   File "..\spec\loov.md"
   File "..\spec\loov.ksy"
   WriteUninstaller "$INSTDIR\uninstall.exe"
@@ -66,6 +68,16 @@ Section "loovx.exe and documentation" SEC_CORE
   WriteRegDWORD HKLM "${REGKEY}" "NoRepair" 1
 SectionEnd
 
+Section "Starter rules for loovguard" SEC_RULES
+  ; Creates %PROGRAMDATA%\loovguard\rules.lg with one inert test pattern.
+  ExecWait '"$INSTDIR\loovguard.exe" rules init' $0
+  ${If} $0 == 0
+    DetailPrint "Starter rules written to %PROGRAMDATA%\loovguard\rules.lg"
+  ${Else}
+    DetailPrint "Starter rules already present, left untouched"
+  ${EndIf}
+SectionEnd
+
 Section "Add to the system PATH" SEC_PATH
   ReadRegStr $0 HKLM "${ENVIRONMENT}" "Path"
   ${StrStr} $1 "$0" "$INSTDIR"
@@ -75,16 +87,18 @@ Section "Add to the system PATH" SEC_PATH
   ${EndIf}
 SectionEnd
 
-Section "Start menu entry" SEC_MENU
+Section "Start menu entries" SEC_MENU
   CreateDirectory "$SMPROGRAMS\${APPNAME}"
-  CreateShortCut "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk" "$INSTDIR\loovx.exe" "--help"
+  CreateShortCut "$SMPROGRAMS\${APPNAME}\loovx.lnk" "$INSTDIR\loovx.exe" "--help"
+  CreateShortCut "$SMPROGRAMS\${APPNAME}\loovguard.lnk" "$INSTDIR\loovguard.exe" "--help"
   CreateShortCut "$SMPROGRAMS\${APPNAME}\Uninstall ${APPNAME}.lnk" "$INSTDIR\uninstall.exe"
 SectionEnd
 
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
-  !insertmacro MUI_DESCRIPTION_TEXT ${SEC_CORE} "The command line tool, the licence and the format notes."
-  !insertmacro MUI_DESCRIPTION_TEXT ${SEC_PATH} "Make loovx callable from any command prompt."
-  !insertmacro MUI_DESCRIPTION_TEXT ${SEC_MENU} "Shortcut that prints the usage summary."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SEC_CORE} "Both command line tools, the licence and the format notes."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SEC_RULES} "Write a starter rule file so the scanner has something to match."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SEC_PATH} "Make loovx and loovguard callable from any command prompt."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SEC_MENU} "Shortcuts that print the usage summary."
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
 
 Section "Uninstall"
@@ -99,13 +113,17 @@ Section "Uninstall"
     SendMessage ${HWND_BROADCAST} ${WM_WININICHANGE} 0 "STR:Environment" /TIMEOUT=5000
   ${EndIf}
 
-  Delete "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk"
+  Delete "$SMPROGRAMS\${APPNAME}\loovx.lnk"
+  Delete "$SMPROGRAMS\${APPNAME}\loovguard.lnk"
   Delete "$SMPROGRAMS\${APPNAME}\Uninstall ${APPNAME}.lnk"
   RMDir "$SMPROGRAMS\${APPNAME}"
 
   Delete "$INSTDIR\loovx.exe"
+  Delete "$INSTDIR\loovguard.exe"
   Delete "$INSTDIR\LICENSE"
   Delete "$INSTDIR\README.md"
+  Delete "$INSTDIR\loovx-README.md"
+  Delete "$INSTDIR\loovguard-README.md"
   Delete "$INSTDIR\loov.md"
   Delete "$INSTDIR\loov.ksy"
   Delete "$INSTDIR\uninstall.exe"

@@ -1,0 +1,13 @@
+[package]
+name = "loovguard"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+description = "Signature scanner with quarantine and a folder watcher"
+license = "MIT"
+
+[dependencies]
+
+[[bin]]
+name = "loovguard"
+path = "src/main.rs"
