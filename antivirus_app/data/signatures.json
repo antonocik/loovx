@@ -1,0 +1,24 @@
+{
+  "updated": "2026-12-16",
+  "note": "EICAR is the standard inert test file; Demo.* entries are illustrative only.",
+  "entries": [
+    {
+      "sha256": "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f",
+      "name": "EICAR-Test-File",
+      "severity": "malicious",
+      "source": "eicar"
+    },
+    {
+      "sha256": "e7a9135a685ecaf3ea9ffa4fe23719177c3cfa783cee178013013933ec0e44e5",
+      "name": "Demo.Alpha",
+      "severity": "malicious",
+      "source": "demo"
+    },
+    {
+      "sha256": "0ef944cef31ad300463dff1d9856b439101b4b491346b4bd6be1c711c96e323d",
+      "name": "Demo.Beta",
+      "severity": "malicious",
+      "source": "demo"
+    }
+  ]
+}

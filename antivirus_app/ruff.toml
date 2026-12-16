@@ -1,0 +1,7 @@
+# Vigil scans hostile input, so a broad except is deliberate in the scanner, the
+# watcher, the process monitor and the UI event pump: one unreadable file must not
+# take the console down. Everything else is linted normally.
+line-length = 120
+
+[lint]
+ignore = ["BLE001", "S112", "DTZ003"]

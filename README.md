@@ -6,6 +6,10 @@ Two dependency-free Rust tools for Windows, built from the same tree.
   table, list entries and names, look values up, diff two revisions.
 - **loovguard** — signature scanner with an encrypted quarantine and a folder
   watcher; rules are plain text you write yourself.
+- **Vigil** — the same idea as a desktop application: CustomTkinter console,
+  three detection layers (SHA-256, heuristics, YARA), encrypted quarantine,
+  real-time monitoring, process monitor and scan history in SQLite. See
+  [antivirus_app](antivirus_app/README.md).
 
 `loovx` first, because the rest of this page is about it; `loovguard` has its own
 [README](tools/loovguard/README.md).
@@ -74,6 +78,7 @@ before trusting it with anything.
   the engine helper DLL.
 - `tools/loovguard` — the scanner: `sha256`, `rules`, `scan`, `quarantine`, `watch`.
 - `installer/` — the NSIS script and the build script for the Windows package.
+- `antivirus_app/` — the Python desktop antivirus (engine, SQLite, CustomTkinter UI).
 
 ## Build
 

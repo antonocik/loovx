@@ -2,6 +2,9 @@
 
 ## Layout
 
+`antivirus_app` — Python desktop antivirus (CustomTkinter + SQLite + YARA),
+29 engine tests plus 2 GUI smoke tests, `python main.py` or `--scan PATH`.
+
 `tools/loovguard` — scanner, encrypted quarantine and folder watcher (Windows
 build shipped). Userspace only: no kernel filter driver, no signature feed.
 
