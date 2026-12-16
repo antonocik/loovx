@@ -4,6 +4,11 @@ on:
   push:
   pull_request:
 
+# The crate lives in tools/loovx, not at the repository root.
+defaults:
+  run:
+    working-directory: tools/loovx
+
 jobs:
   test:
     runs-on: ${{ matrix.os }}
@@ -13,10 +18,13 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-latest]
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      # Pinned so fmt and clippy behave exactly as they do on the development box.
+      - uses: dtolnay/rust-toolchain@1.85.1
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: tools/loovx
       - run: cargo fmt --all -- --check
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test --all-targets
@@ -29,13 +37,13 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@1.85.1
       - run: cargo build --release
       - run: |
           cd target/release
           sha256sum loovx > loovx.sha256
           strip loovx
-          tar czf loovx-${{ github.ref_name }}-x86_64-linux.tar.gz loovx loovx.sha256
+          tar czf loovx-${GITHUB_REF_NAME}-x86_64-linux.tar.gz loovx loovx.sha256
       - uses: softprops/action-gh-release@v2
         with:
-          files: target/release/loovx-*.tar.gz
+          files: tools/loovx/target/release/loovx-*.tar.gz
