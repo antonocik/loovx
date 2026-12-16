@@ -30,6 +30,17 @@ Every command except `dump` accepts `--json`, so results can be diffed and piped
 `verify` reports how many bytes the recovered loader does not walk instead of assuming
 full coverage; `--strict` turns that into a failure.
 
+## Install on Windows
+
+Grab `loovx-setup-0.1.0.exe` from the releases page and run it. It installs to
+`Program Files\loovx`, optionally adds that directory to the system PATH, and
+registers an uninstaller. The same release carries a standalone `loovx.exe` and a
+`SHA256SUMS.txt` if you would rather copy one file.
+
+Both come out of `sh installer/build.sh`: MinGW cross-compiles the binary and
+`makensis` wraps it with `installer/loovx.nsi`, so the Windows build is
+reproducible from source on Linux.
+
 ## Layout
 
 - `tools/loovx` — the crate: `loov` (container), `writer` (serialiser), `json`.

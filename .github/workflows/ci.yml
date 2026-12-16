@@ -29,6 +29,32 @@ jobs:
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test --all-targets
 
+  windows:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.85.1
+        with:
+          targets: x86_64-pc-windows-gnu
+      - run: sudo apt-get update && sudo apt-get install -y mingw-w64 nsis
+      - run: sh installer/build.sh
+        working-directory: ${{ github.workspace }}
+      - run: |
+          cd dist
+          sha256sum *.exe > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+        working-directory: ${{ github.workspace }}
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/loovx.exe
+            dist/loovx-setup-*.exe
+            dist/SHA256SUMS.txt
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: test
