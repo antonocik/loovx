@@ -86,13 +86,7 @@ impl Header {
             hash_records: be16(0x0f),
             blobs: be16(0x11),
             index: be16(0x13),
-            tail: [
-                be16(0x15),
-                be16(0x17),
-                be16(0x19),
-                be16(0x1b),
-                be16(0x1d),
-            ],
+            tail: [be16(0x15), be16(0x17), be16(0x19), be16(0x1b), be16(0x1d)],
         })
     }
 }
@@ -137,7 +131,7 @@ pub struct Extra {
     pub values_b: Vec<u32>,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct HashRecord<'a> {
     pub text: &'a [u8],
     pub class: u8,
@@ -151,7 +145,7 @@ impl HashRecord<'_> {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct Database<'a> {
     pub header: Header,
     pub records: Vec<Record<'a>>,
@@ -302,7 +296,12 @@ impl<'a> Cursor<'a> {
         if self.data.len() < start + 4 {
             return Ok(None);
         }
-        let count = u32::from_be_bytes([0, self.data[start], self.data[start + 1], self.data[start + 2]]);
+        let count = u32::from_be_bytes([
+            0,
+            self.data[start],
+            self.data[start + 1],
+            self.data[start + 2],
+        ]);
         let needed = 3 + count as usize * 8;
         if self.data.len() < start + needed {
             return Ok(None);

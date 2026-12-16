@@ -1,46 +1,64 @@
 # loovx
 
-Reader for `.loov` virus-definition databases. Rust port of the throwaway Python
-probes used during the REA analysis; the cipher and table order come from
-`FUN_10001600` in the engine DLL (see `docs/loov-engine-analysis.md`).
+Reader and writer for `.loov` definition databases. The cipher and table order come
+from the loader routine in the engine DLL that ships with the client; `spec/loov.md`
+documents the result.
 
 No external crates, so it builds offline.
 
 ```bash
-cargo build --release
 cargo test
+cargo build --release
 ```
 
-## Usage
+## Commands
 
 ```
-loovx header  <file>                 print the 32-byte header
-loovx verify  <file> [--strict]      decrypt, parse every table, report coverage
-loovx entries <file> [--limit N]     list the primary record table
-loovx names   <file> [--min-len N]   list NUL-delimited printable names
-loovx dump    <file> [--out PATH]    write the decrypted database
+loovx header  <file> [--json]                 header fields and cipher key
+loovx verify  <file> [--strict] [--json]      parse every table, report coverage
+loovx entries <file> [--limit N] [--json]     primary record table
+loovx names   <file> [--min-len N] [--json]   NUL-delimited printable names
+loovx lookup  <file> (--term T | <term>) [--json]
+                                              value in tables, or substring in records
+loovx diff    <old> <new> [--json]            added/removed records, names, hashes
+loovx dump    <file> [--out PATH]             decrypted database
 ```
 
 `verify --strict` exits non-zero when the parsed tables do not cover the whole file.
 
+## As a library
+
+```rust
+use loovx::loov;
+
+let mut data = std::fs::read("database.loov")?;
+loov::decrypt(&mut data)?;
+let db = loov::parse(&data)?;
+println!("{} records, tables end at 0x{:x}", db.records.len(), db.consumed);
+```
+
+`loovx::writer::serialize` rebuilds a database from a parsed one, which is what the
+round-trip test asserts.
+
 ## Format notes
 
 - Body from offset `0x20` is XOR-obfuscated with keystream byte `(i & 0xFF) ^ key`,
-  where `key = file length & 0xFF`, or `0xF1` when that is zero.
-- Header: big-endian `u16` counts at `0x05, 0x07, 0x09, 0x0B, 0x0D, 0x0F, 0x11, 0x13`
-  plus five more at `0x15 … 0x1D`.
+  `key = file length & 0xFF`, or `0xF1` when that is zero.
+- Header: big-endian `u16` counts at `0x05 … 0x13`, five more at `0x15 … 0x1D`.
 - A record is `<bytes > 0x08><delimiter byte ≤ 0x08>`; the delimiter doubles as the
   record class, so text needs no length prefix.
-- Order after the record table: two `records`-length `u32` arrays, two `u32` arrays,
-  the label set, two string tables, the hash records (`name`, class, 24-bit value,
-  32-byte digest), length-prefixed blobs, one `records`-length `u32` array, and the
-  five tail arrays.
+- Table order: records, two `records`-length dword arrays, two dword arrays, the label
+  set, two string tables, hash records (`name`, class, 24-bit value, 32-byte digest),
+  length-prefixed blobs, one dword array, five tail arrays, then an optional stage
+  (24-bit count plus two dword arrays of that length).
 
-After the five tail arrays the loader reads one more stage: a 24-bit count followed by
-two dword arrays of that length. `loovx` parses it when it fits.
+On the sample database the tables end at `0x60567` of 3,784,591 bytes. The remaining
+3.39 MB is a data area the loader does not walk: mostly numeric data, only 0.9% of its
+4-byte groups lead with `0x00`, and the few printable runs are coincidence matches.
+`verify` reports those bytes rather than pretending to parse them.
 
-On the sample database the tables and that stage end at `0x60567`; the remaining
-3.39 MB is a data area the recovered loader does not walk. It is not a string pool: no
-4 KB block there is text-heavy, most 4-byte groups carry a 24-bit value, and the few
-printable runs are coincidence matches. `verify` reports the remainder instead of
-failing, unless `--strict` is given.
+## Tests
+
+13 tests: cipher round trip, delimiter-based record scan, synthetic full-layout parse,
+truncation reporting, writer round trip, and a robustness suite that feeds truncated and
+mutated buffers to the parser.
