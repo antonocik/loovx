@@ -1,0 +1,15 @@
+[package]
+name = "loovx"
+version = "0.1.0"
+edition = "2021"
+description = "Reader for .loov virus-definition databases"
+license = "MIT"
+
+[[bin]]
+name = "loovx"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = 3
+lto = true
+panic = "abort"

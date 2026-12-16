@@ -1,0 +1,9 @@
+# Analysis workspace: proprietary payload, decrypted database and Ghidra evidence
+.rea-work/
+.agents/
+
+# Rust build output
+target/
+
+# Local scratch
+*.dec
